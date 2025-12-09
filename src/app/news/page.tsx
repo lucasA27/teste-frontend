@@ -1,16 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { News, CreateNewsDto, NewsFilter } from '@/types/news';
+import { useState, useEffect, Suspense, lazy, useCallback } from 'react';
+import { News, NewsFilter } from '@/types/news';
 import { newsService } from '@/services/newsService';
 import styles from './news.module.css';
 import paginationStyles from './pagination.module.css';
+
+// Lazy load components for Code Splitting
+const NewsForm = lazy(() => import('@/components/news/NewsForm'));
+const NewsList = lazy(() => import('@/components/news/NewsList'));
 
 export default function NewsPage() {
   const [news, setNews] = useState<News[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  
+  const [activeSearch, setActiveSearch] = useState('');
+
   // Pagination & Sorting state
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -23,15 +28,15 @@ export default function NewsPage() {
   const [description, setDescription] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
 
-  const fetchNews = async () => {
+  const fetchNews = useCallback(async () => {
     setLoading(true);
     try {
       const filter: NewsFilter = {
-        title: search,
+        title: activeSearch,
         page,
         limit,
         sort,
-        order
+        order,
       };
       const response = await newsService.findAll(filter);
       setNews(response.data);
@@ -42,21 +47,21 @@ export default function NewsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [activeSearch, page, limit, sort, order]);
 
   useEffect(() => {
     fetchNews();
-  }, [page, limit, sort, order]); // Refetch when these change
+  }, [fetchNews]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setPage(1); // Reset to first page on search
-    fetchNews();
+    setPage(1);
+    setActiveSearch(search);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     try {
       if (editingId) {
         await newsService.update(editingId, { title, description });
@@ -64,10 +69,10 @@ export default function NewsPage() {
       } else {
         await newsService.create({ title, description });
       }
-      
+
       setTitle('');
       setDescription('');
-      fetchNews(); 
+      fetchNews();
     } catch (error) {
       console.error('Failed to save news', error);
       alert('Erro ao salvar notícia');
@@ -83,7 +88,7 @@ export default function NewsPage() {
 
   const handleDelete = async (id: number) => {
     if (!confirm('Tem certeza que deseja excluir esta notícia?')) return;
-    
+
     try {
       await newsService.remove(id);
       fetchNews();
@@ -114,14 +119,16 @@ export default function NewsPage() {
           placeholder="Buscar notícias..."
           className={styles.searchInput}
         />
-        <button type="submit" className={styles.button}>Buscar</button>
+        <button type="submit" className={styles.button}>
+          Buscar
+        </button>
       </form>
 
       {/* Pagination & Sorting Controls */}
       <div className={paginationStyles.paginationControls}>
         <div className={paginationStyles.filters}>
-          <select 
-            value={sort} 
+          <select
+            value={sort}
             onChange={(e) => setSort(e.target.value)}
             className={paginationStyles.select}
           >
@@ -130,8 +137,8 @@ export default function NewsPage() {
             <option value="description">Descrição</option>
           </select>
 
-          <select 
-            value={order} 
+          <select
+            value={order}
             onChange={(e) => setOrder(e.target.value as 'ASC' | 'DESC')}
             className={paginationStyles.select}
           >
@@ -139,8 +146,8 @@ export default function NewsPage() {
             <option value="ASC">Crescente</option>
           </select>
 
-          <select 
-            value={limit} 
+          <select
+            value={limit}
             onChange={(e) => {
               setLimit(Number(e.target.value));
               setPage(1);
@@ -157,15 +164,15 @@ export default function NewsPage() {
           <span className={paginationStyles.pageInfo}>
             Página {page} de {totalPages || 1}
           </span>
-          <button 
-            onClick={() => setPage(p => Math.max(1, p - 1))}
+          <button
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
             className={paginationStyles.pageButton}
           >
             Anterior
           </button>
-          <button 
-            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+          <button
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
             className={paginationStyles.pageButton}
           >
@@ -174,67 +181,26 @@ export default function NewsPage() {
         </div>
       </div>
 
-      {/* Create/Edit Form */}
-      <form onSubmit={handleSubmit} className={styles.form}>
-        <h3>{editingId ? 'Editar Notícia' : 'Nova Notícia'}</h3>
-        
-        <div className={styles.inputGroup}>
-          <label htmlFor="title" className={styles.label}>Título</label>
-          <input
-            id="title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className={styles.input}
-            required
-          />
-        </div>
+      {/* Lazy Loaded Components */}
+      <Suspense fallback={<p>Carregando formulário...</p>}>
+        <NewsForm
+          title={title}
+          description={description}
+          editingId={editingId}
+          setTitle={setTitle}
+          setDescription={setDescription}
+          onSubmit={handleSubmit}
+          onCancel={handleCancelEdit}
+        />
+      </Suspense>
 
-        <div className={styles.inputGroup}>
-          <label htmlFor="description" className={styles.label}>Descrição</label>
-          <textarea
-            id="description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className={styles.textarea}
-            required
-          />
-        </div>
-
-        <div className={styles.actions}>
-          <button type="submit" className={styles.button}>
-            {editingId ? 'Atualizar' : 'Criar'}
-          </button>
-          {editingId && (
-            <button type="button" onClick={handleCancelEdit} className={`${styles.button} ${styles.delete}`} style={{ backgroundColor: '#777' }}>
-              Cancelar
-            </button>
-          )}
-        </div>
-      </form>
-
-      {/* List */}
-      {loading ? (
-        <p>Carregando...</p>
-      ) : (
-        <div className={styles.newsList}>
-          {news.map((item) => (
-            <div key={item.id} className={styles.newsItem}>
-              <h2 className={styles.newsTitle}>{item.title}</h2>
-              <p className={styles.newsDescription}>{item.description}</p>
-              <div className={styles.actions}>
-                <button onClick={() => handleEdit(item)} className={`${styles.button} ${styles.edit}`}>
-                  Editar
-                </button>
-                <button onClick={() => handleDelete(item.id)} className={`${styles.button} ${styles.delete}`}>
-                  Excluir
-                </button>
-              </div>
-            </div>
-          ))}
-          {news.length === 0 && <p>Nenhuma notícia encontrada.</p>}
-        </div>
-      )}
+      <Suspense fallback={<p>Carregando lista...</p>}>
+        {loading ? (
+          <p>Carregando dados...</p>
+        ) : (
+          <NewsList news={news} onEdit={handleEdit} onDelete={handleDelete} />
+        )}
+      </Suspense>
     </div>
   );
 }
