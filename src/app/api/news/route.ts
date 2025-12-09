@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
 
@@ -7,8 +8,18 @@ export async function GET(request: Request) {
   const queryString = searchParams.toString();
   const query = queryString ? `?${queryString}` : '';
 
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth_token')?.value;
+
   try {
-    const response = await fetch(`${BACKEND_URL}/news${query}`);
+    const headers: HeadersInit = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${BACKEND_URL}/news${query}`, {
+      headers,
+    });
 
     if (!response.ok) {
       throw new Error(`Backend error: ${response.status}`);
@@ -26,13 +37,22 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth_token')?.value;
+
   try {
     const body = await request.json();
+
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
     const response = await fetch(`${BACKEND_URL}/news`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify(body),
     });
 

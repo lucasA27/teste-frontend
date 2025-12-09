@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
 
@@ -7,9 +8,19 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const id = (await params).id;
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth_token')?.value;
 
   try {
-    const response = await fetch(`${BACKEND_URL}/news/${id}`);
+    const headers: HeadersInit = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    console.log('reeeeeeeeeeeeeeeeeeeeeeponseeeeeeeeeeeeeeeee: ', headers);
+
+    const response = await fetch(`${BACKEND_URL}/news/${id}`, {
+      headers,
+    });
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -34,14 +45,22 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const id = (await params).id;
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth_token')?.value;
 
   try {
     const body = await request.json();
+
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
     const response = await fetch(`${BACKEND_URL}/news/${id}`, {
       method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify(body),
     });
 
@@ -65,10 +84,18 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const id = (await params).id;
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth_token')?.value;
 
   try {
+    const headers: HeadersInit = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
     const response = await fetch(`${BACKEND_URL}/news/${id}`, {
       method: 'DELETE',
+      headers,
     });
 
     if (!response.ok) {

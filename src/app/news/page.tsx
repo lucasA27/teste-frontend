@@ -5,6 +5,7 @@ import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import { useDebouncedCallback } from 'use-debounce';
 import { News, NewsFilter } from '@/types/news';
 import { newsService } from '@/services/newsService';
+import { authService } from '@/services/authService';
 import styles from './news.module.css';
 import paginationStyles from './pagination.module.css';
 
@@ -137,7 +138,25 @@ function NewsContent() {
 
   return (
     <div className={styles.container}>
-      <h1 className={styles.title}>Gerenciamento de Notícias</h1>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '2rem',
+        }}
+      >
+        <h1 className={styles.title} style={{ margin: 0 }}>
+          Gerenciamento de Notícias
+        </h1>
+        <button
+          onClick={() => authService.logout()}
+          className={styles.button}
+          style={{ backgroundColor: '#dc2626', width: 'auto' }}
+        >
+          Sair
+        </button>
+      </div>
 
       <div className={styles.searchBar}>
         <input
