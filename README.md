@@ -66,3 +66,40 @@ A organização dentro de `src/` foi definida para separar responsabilidades:
 2. **Hook**: Gerencia o estado (loading, error, data) e chama o serviço.
 3. **Service**: Faz a requisição HTTP para a rota interna do Next.js (`/api/...`).
 4. **API Route (BFF)**: Recebe a requisição, valida/transforma se necessário, e repassa para o Backend real.
+
+## Qualidade de Código e Testes
+
+### Linting e Formatação
+
+O projeto utiliza **ESLint** e **Prettier** para manter a consistência do código.
+
+```bash
+# Verificar erros de lint
+npm run lint
+
+# Formatar todo o código automaticamente
+npm run format
+```
+
+### Testes Automatizados (BDD)
+
+Utilizamos **Cypress** para testes End-to-End (E2E) seguindo a metodologia BDD.
+
+```bash
+# Abrir interface interativa do Cypress
+npm run cypress:open
+
+# Rodar testes em modo headless (terminal)
+npm run cypress:run
+```
+
+## Docker
+
+Para rodar a aplicação em um container Docker:
+
+```bash
+# Construir e subir o container
+docker-compose up --build
+
+# A aplicação estará disponível em http://localhost:3005
+```
