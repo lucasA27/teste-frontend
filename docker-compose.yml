@@ -1,0 +1,13 @@
+version: '3'
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: teste-frontend
+    ports:
+      - '3005:3000'
+    environment:
+      - NODE_ENV=production
+    restart: always
