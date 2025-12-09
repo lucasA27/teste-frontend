@@ -1,38 +1,46 @@
 'use client';
 
 import { useState, useEffect, Suspense, lazy, useCallback } from 'react';
+import { useSearchParams, usePathname, useRouter } from 'next/navigation';
+import { useDebouncedCallback } from 'use-debounce';
 import { News, NewsFilter } from '@/types/news';
 import { newsService } from '@/services/newsService';
 import styles from './news.module.css';
 import paginationStyles from './pagination.module.css';
 
-// Lazy load components for Code Splitting
 const NewsForm = lazy(() => import('@/components/news/NewsForm'));
 const NewsList = lazy(() => import('@/components/news/NewsList'));
 
-export default function NewsPage() {
+function NewsContent() {
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const { replace } = useRouter();
+
+  const page = Number(searchParams.get('page')) || 1;
+  const limit = Number(searchParams.get('limit')) || 10;
+  const sort = searchParams.get('sort') || 'createdAt';
+  const order = (searchParams.get('order') as 'ASC' | 'DESC') || 'DESC';
+  const searchParam = searchParams.get('search') || '';
+
   const [news, setNews] = useState<News[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [activeSearch, setActiveSearch] = useState('');
-
-  // Pagination & Sorting state
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
   const [total, setTotal] = useState(0);
-  const [sort, setSort] = useState('createdAt');
-  const [order, setOrder] = useState<'ASC' | 'DESC'>('DESC');
 
-  // Form state
+  const [searchTerm, setSearchTerm] = useState(searchParam);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSearchTerm(searchParam);
+  }, [searchParam]);
 
   const fetchNews = useCallback(async () => {
     setLoading(true);
     try {
       const filter: NewsFilter = {
-        title: activeSearch,
+        title: searchParam,
         page,
         limit,
         sort,
@@ -47,16 +55,37 @@ export default function NewsPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeSearch, page, limit, sort, order]);
+  }, [searchParam, page, limit, sort, order]);
 
   useEffect(() => {
     fetchNews();
   }, [fetchNews]);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPage(1);
-    setActiveSearch(search);
+  const updateUrlParams = (key: string, value: string | number) => {
+    const params = new URLSearchParams(searchParams);
+    if (value) {
+      params.set(key, String(value));
+    } else {
+      params.delete(key);
+    }
+    replace(`${pathname}?${params.toString()}`);
+  };
+
+  const debouncedSearch = useDebouncedCallback((term: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('page', '1');
+    if (term) {
+      params.set('search', term);
+    } else {
+      params.delete('search');
+    }
+    replace(`${pathname}?${params.toString()}`);
+  }, 500);
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setSearchTerm(value);
+    debouncedSearch(value);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,26 +139,21 @@ export default function NewsPage() {
     <div className={styles.container}>
       <h1 className={styles.title}>Gerenciamento de Notícias</h1>
 
-      {/* Search Bar */}
-      <form onSubmit={handleSearch} className={styles.searchBar}>
+      <div className={styles.searchBar}>
         <input
           type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          value={searchTerm}
+          onChange={handleSearchChange}
           placeholder="Buscar notícias..."
           className={styles.searchInput}
         />
-        <button type="submit" className={styles.button}>
-          Buscar
-        </button>
-      </form>
+      </div>
 
-      {/* Pagination & Sorting Controls */}
       <div className={paginationStyles.paginationControls}>
         <div className={paginationStyles.filters}>
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value)}
+            onChange={(e) => updateUrlParams('sort', e.target.value)}
             className={paginationStyles.select}
           >
             <option value="createdAt">Data de Criação</option>
@@ -139,7 +163,7 @@ export default function NewsPage() {
 
           <select
             value={order}
-            onChange={(e) => setOrder(e.target.value as 'ASC' | 'DESC')}
+            onChange={(e) => updateUrlParams('order', e.target.value)}
             className={paginationStyles.select}
           >
             <option value="DESC">Decrescente</option>
@@ -149,8 +173,8 @@ export default function NewsPage() {
           <select
             value={limit}
             onChange={(e) => {
-              setLimit(Number(e.target.value));
-              setPage(1);
+              updateUrlParams('limit', e.target.value);
+              updateUrlParams('page', 1);
             }}
             className={paginationStyles.select}
           >
@@ -165,14 +189,16 @@ export default function NewsPage() {
             Página {page} de {totalPages || 1}
           </span>
           <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            onClick={() => updateUrlParams('page', Math.max(1, page - 1))}
             disabled={page === 1}
             className={paginationStyles.pageButton}
           >
             Anterior
           </button>
           <button
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            onClick={() =>
+              updateUrlParams('page', Math.min(totalPages, page + 1))
+            }
             disabled={page >= totalPages}
             className={paginationStyles.pageButton}
           >
@@ -181,7 +207,6 @@ export default function NewsPage() {
         </div>
       </div>
 
-      {/* Lazy Loaded Components */}
       <Suspense fallback={<p>Carregando formulário...</p>}>
         <NewsForm
           title={title}
@@ -202,5 +227,13 @@ export default function NewsPage() {
         )}
       </Suspense>
     </div>
+  );
+}
+
+export default function NewsPage() {
+  return (
+    <Suspense fallback={<p>Carregando...</p>}>
+      <NewsContent />
+    </Suspense>
   );
 }
