@@ -93,6 +93,21 @@ npm run cypress:open
 npm run cypress:run
 ```
 
+## Otimização de Performance
+
+Para garantir uma experiência de usuário fluida e tempos de carregamento rápidos, foram aplicadas técnicas avançadas de otimização no módulo de Notícias (`/news`).
+
+### Code Splitting e Lazy Loading
+
+A página de gerenciamento de notícias foi refatorada para utilizar **Code Splitting** (divisão de código) e **Lazy Loading** (carregamento sob demanda).
+
+- **Implementação**: Os componentes pesados da página, como o formulário de edição (`NewsForm`) e a lista de notícias (`NewsList`), foram extraídos e agora são importados dinamicamente utilizando `React.lazy` e `Suspense`.
+- **Benefícios**:
+  - **Redução do Bundle Inicial**: O código JavaScript necessário para renderizar a rota inicial é menor, pois os componentes filhos são carregados em "chunks" separados apenas quando necessários.
+  - **Melhor Time-to-Interactive (TTI)**: A interface se torna interativa mais rapidamente.
+  - **Cache Otimizado**: Alterações em um componente específico (ex: Formulário) invalidam apenas o cache daquele chunk, mantendo o restante da aplicação em cache no navegador do usuário.
+  - **UX Aprimorada**: O uso de `Suspense` permite exibir estados de carregamento granulares ("Carregando formulário...", "Carregando lista...") em vez de bloquear a tela inteira.
+
 ## Docker
 
 Para rodar a aplicação em um container Docker:
