@@ -34,3 +34,35 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Arquitetura e Padrões do Projeto
+
+Este projeto foi estruturado seguindo princípios de **Clean Architecture** e **Separation of Concerns (SoC)**, visando escalabilidade, manutenibilidade e testabilidade.
+
+### Estrutura de Pastas
+
+A organização dentro de `src/` foi definida para separar responsabilidades:
+
+- **`app/`**: Contém as rotas da aplicação (Next.js App Router).
+  - **`api/`**: Implementa o padrão **BFF (Backend for Frontend)**. As rotas de API atuam como um proxy seguro entre o frontend e o backend real, resolvendo problemas de CORS e ocultando URLs internas.
+  - **`[feature]/`**: Páginas organizadas por funcionalidade (ex: `cep`, `news`).
+- **`services/`**: Camada responsável pela comunicação externa (HTTP). Centraliza as chamadas ao BFF, permitindo que os componentes desconheçam os detalhes da requisição (Axios, Fetch, URLs).
+- **`hooks/`**: Custom Hooks que encapsulam a lógica de estado e regras de negócio da UI. Isso mantém os componentes visuais "limpos", focados apenas em renderização.
+- **`types/`**: Definições de tipos TypeScript e schemas de validação **Zod**. Garante tipagem forte e validação de dados em tempo de execução.
+- **`utils/`**: Funções utilitárias puras e compartilhadas.
+- **`components/`**: Componentes visuais reutilizáveis.
+
+### Padrões de Código e Ferramentas
+
+- **TypeScript**: Utilizado estritamente para garantir segurança de tipos e reduzir erros em tempo de desenvolvimento.
+- **ESLint**: Configurado para garantir a qualidade do código, seguindo as melhores práticas do Next.js e React (Core Web Vitals).
+- **CSS Modules**: Utilizado para estilização, garantindo escopo local de CSS e evitando conflitos de nomes de classes, sem a necessidade de bibliotecas CSS-in-JS pesadas.
+- **Zod**: Biblioteca de validação de esquemas utilizada para validar dados de entrada e respostas de API, garantindo que o TypeScript confie nos dados que chegam do backend.
+- **Docker**: O projeto possui configuração multi-stage para build otimizado em produção.
+
+### Fluxo de Dados
+
+1. **UI (Page/Component)**: Solicita dados ou ações.
+2. **Hook**: Gerencia o estado (loading, error, data) e chama o serviço.
+3. **Service**: Faz a requisição HTTP para a rota interna do Next.js (`/api/...`).
+4. **API Route (BFF)**: Recebe a requisição, valida/transforma se necessário, e repassa para o Backend real.
