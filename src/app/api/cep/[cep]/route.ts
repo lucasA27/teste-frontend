@@ -15,8 +15,6 @@ export async function GET(
   try {
     const response = await fetch(`${BACKEND_URL}/cep/${cep}`);
 
-    console.log(response);
-
     if (!response.ok) {
       console.error(
         `Backend API error: ${response.status} ${response.statusText}`
